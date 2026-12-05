@@ -9,7 +9,7 @@ inputs:
 session_minutes:
 description: 'Session duration after setup (15-300 minutes)'
 required: true
-default: '900'
+default: '120'
 type: string
 permissions:
 contents: read
@@ -18,7 +18,7 @@ group: techdecode-cloud-pc
 cancel-in-progress: false
 jobs:
 desktop:
-runs-on: windows-2026
+runs-on: windows-2022
 timeout-minutes: 360
 defaults:
 run:
