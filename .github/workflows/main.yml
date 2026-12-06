@@ -3,7 +3,7 @@
 name: TECH Decode Cloud PC - Windows 2022
 on:
   workflow_dispatch:
-    inputs:
+    inputs
       session_minutes:
         description: 'Session duration after setup (15-300 minutes)'
         required: true
