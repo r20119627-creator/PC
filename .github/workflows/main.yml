@@ -3,11 +3,11 @@
 name: TECH Decode Cloud PC - Windows 2022
 on:
   workflow_dispatch:
-    inputs
+    inputs:
       session_minutes:
-        description: 'Session duration after setup (15-300 minutes)'
+        description: 'Session duration after setup (15-1440 minutes)'
         required: true
-        default: '120'
+        default: '1440'
         type: string
 permissions:
   contents: read
@@ -328,8 +328,8 @@ jobs:
           RD_PASSWORD: ${{ secrets.RUSTDESK_PASSWORD }}
         run: |
           $minutes = 0
-          if (-not [int]::TryParse($env:MINUTES, [ref]$minutes) -or $minutes -lt 15 -or $minutes -gt 300) {
-            throw 'Session duration must be an integer from 15 to 300.'
+          if (-not [int]::TryParse($env:MINUTES, [ref]$minutes) -or $minutes -lt 15 -or $minutes -gt 1440) {
+            throw 'Session duration must be an integer from 15 to 1440.'
           }
           if ([string]::IsNullOrWhiteSpace($env:TS_KEY)) { throw 'Add TAILSCALE_AUTH_KEY to repository secrets.' }
           if ($env:RD_PASSWORD.Length -lt 12 -or $env:RD_PASSWORD -match '[\r\n]') { throw 'Add RUSTDESK_PASSWORD: at least 12 characters, no line breaks.' }
