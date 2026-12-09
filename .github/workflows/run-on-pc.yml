@@ -1,0 +1,15 @@
+name: Run on My PC
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pc-job:
+    runs-on: self-hosted
+    steps:
+      - name: Check PC is alive
+        shell: powershell
+        run: |
+          hostname
+          whoami
+          Get-Service | Where-Object { $_.Name -like "*runner*" -or $_.Name -like "*Tailscale*" -or $_.Name -like "*RustDesk*" }
