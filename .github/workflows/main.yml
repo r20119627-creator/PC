@@ -1,32 +1,25 @@
-name: Persistent Cloud PC - Self-Hosted Windows
+
+name: Persistent Cloud PC - Windows
 
 on:
   workflow_dispatch:
 
 jobs:
   persistent-pc:
-    runs-on: self-hosted
-    timeout-minutes: 0
+    runs-on: windows-latest
+    timeout-minutes: 360
+
     steps:
-      - name: Unpack desktop package if present
-        shell: powershell
+      - name: Start Windows session
+        shell: pwsh
         run: |
-          $pkg = "desktop-package.zip"
-          if (Test-Path $pkg) {
-            Expand-Archive -Path $pkg -DestinationPath ".\desktop-pkg" -Force
-          } else {
-            Write-Output "No $pkg found, skipping unpack step."
-          }
+          Write-Output "Windows PC is online"
+          Write-Output "Computer: $env:COMPUTERNAME"
 
-      - name: Start Tailscale and RustDesk
-        shell: powershell
-        run: |
-          Write-Output "PC is online on $env:COMPUTERNAME"
-
-      - name: Keep Workflow Running Infinitely
-        shell: powershell
+      - name: Keep session running
+        shell: pwsh
         run: |
           while ($true) {
-            Write-Output "Alive at $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+            Write-Output "Alive at $(Get-Date)"
             Start-Sleep -Seconds 60
           }
