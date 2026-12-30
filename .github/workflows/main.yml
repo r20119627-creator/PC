@@ -10,68 +10,147 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Download Repository Files
+      - name: Download Repository
         uses: actions/checkout@v4
 
-      - name: Configure GG-BOT-TW Desktop
+      - name: Install GG-BOT-TW Wallpaper
         shell: pwsh
         run: |
           $folder = "C:\GG-BOT-TW"
+          New-Item -ItemType Directory -Force -Path $folder
 
-          New-Item -ItemType Directory -Path $folder -Force
+          $source = Get-ChildItem "$env:GITHUB_WORKSPACE" `
+            -Filter "wallpaper.png" -Recurse |
+            Select-Object -First 1
 
-          $source = "$env:GITHUB_WORKSPACE\wallpaper.png"
-
-          if (!(Test-Path $source)) {
-            throw "wallpaper.png not found in repository root."
+          if (!$source) {
+            throw "Upload wallpaper.png to your repository."
           }
 
-          Copy-Item $source "$folder\wallpaper.png" -Force
+          $destination = "$folder\wallpaper.png"
+          Copy-Item $source.FullName $destination -Force
 
-          Write-Host "GG-BOT-TW wallpaper installed."
+          # Set wallpaper for the interactive RDP account.
+          $script = @"
+          Add-Type @'
+          using System.Runtime.InteropServices;
+          public class Wallpaper {
+            [DllImport("user32.dll", SetLastError=true)]
+            public static extern bool SystemParametersInfo(
+              int action, int param, string path, int flags);
+          }
+          '@
+          [Wallpaper]::SystemParametersInfo(20, 0, '$destination', 3)
+          "@
+
+          $script | Out-File "$folder\set-wallpaper.ps1"
+
+          Write-Host "Wallpaper copied to $destination"
 
       - name: Install RustDesk
         shell: pwsh
         run: |
-          $url = "https://github.com/rustdesk/rustdesk/releases/latest"
-
           $release = Invoke-RestMethod `
-            -Uri "https://api.github.com/repos/rustdesk/rustdesk/releases/latest"
+            "https://api.github.com/repos/rustdesk/rustdesk/releases/latest"
 
           $asset = $release.assets |
-            Where-Object {
-              $_.name -match 'x86_64.*\.exe$'
-            } |
+            Where-Object { $_.name -match 'x86_64.*\.exe$' } |
             Select-Object -First 1
 
           if (!$asset) {
-            throw "RustDesk Windows installer not found."
+            throw "RustDesk installer not found."
           }
 
           $installer = "$env:TEMP\rustdesk.exe"
 
-          Invoke-WebRequest `
-            -Uri $asset.browser_download_url `
+          Invoke-WebRequest $asset.browser_download_url `
             -OutFile $installer
 
-          Write-Host "RustDesk installer downloaded."
-          Write-Host "Installer: $installer"
+          Start-Process $installer `
+            -ArgumentList "--silent-install" -Wait
 
-          # Installation and unattended access require
-          # a verified RustDesk deployment configuration.
+          $rustdesk = Get-ChildItem `
+            "C:\Program Files\RustDesk" `
+            -Filter "rustdesk.exe" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+
+          if (!$rustdesk) {
+            $rustdesk = Get-ChildItem `
+              "C:\Program Files (x86)\RustDesk" `
+              -Filter "rustdesk.exe" -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+          }
+
+          if (!$rustdesk) {
+            throw "RustDesk installation could not be verified."
+          }
+
+          Write-Host "RustDesk installed successfully."
+
+      - name: Install Tailscale
+        shell: pwsh
+        run: |
+          $installer = "$env:TEMP\tailscale.msi"
+
+          Invoke-WebRequest `
+            "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" `
+            -OutFile $installer
+
+          $process = Start-Process msiexec.exe `
+            -ArgumentList "/i `"$installer`" /quiet /norestart" `
+            -Wait -PassThru
+
+          if ($process.ExitCode -notin @(0,3010)) {
+            throw "Tailscale installation failed."
+          }
+
+      - name: Connect Tailscale
+        shell: pwsh
+        env:
+          TS_KEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
+        run: |
+          if (!$env:TS_KEY) {
+            throw "Tailscale secret missing."
+          }
+
+          $exe = "$env:ProgramFiles\Tailscale\tailscale.exe"
+
+          & $exe up --authkey=$env:TS_KEY `
+            --hostname=gg-bot-tw-cloudpc
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tailscale connection failed."
+          }
+
+          $ip = & $exe ip -4
+
+          if (!$ip) {
+            throw "Tailscale IP unavailable."
+          }
+
+          "Tailscale IP: $ip" |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Show Cloud PC Information
         shell: pwsh
         run: |
-          Write-Host "GG-BOT-TW FAMILY CLOUD PC"
-          Write-Host "Windows: $([System.Environment]::OSVersion.VersionString)"
+          Write-Host "GG-BOT-TW FAMILY"
           Write-Host "Computer: $env:COMPUTERNAME"
-          Write-Host "Wallpaper: C:\GG-BOT-TW\wallpaper.png"
+          Write-Host "Windows: $([System.Environment]::OSVersion.VersionString)"
+
+          "## GG-BOT-TW Cloud PC" |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+          "RustDesk installation: completed" |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+          "Wallpaper: C:\GG-BOT-TW\wallpaper.png" |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Keep Session Running
         shell: pwsh
         run: |
           while ($true) {
-            Write-Host "GG-BOT-TW session active: $(Get-Date)"
+            Write-Host "GG-BOT-TW ONLINE: $(Get-Date)"
             Start-Sleep -Seconds 60
           }
