@@ -6,7 +6,7 @@ on:
 jobs:
   secure-rdp:
     runs-on: windows-latest
-    timeout-minutes: 3600
+    timeout-minutes: 360
 
     steps:
       - name: Configure Core RDP Settings
@@ -69,6 +69,11 @@ jobs:
       - name: Establish Tailscale Connection
         run: |
           $tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+
+          if (-not "${{ secrets.TAILSCALE_AUTH_KEY }}") {
+              Write-Error "TAILSCALE_AUTH_KEY secret is not configured"
+              exit 1
+          }
 
           & $tailscale up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=gh-runner-$env:GITHUB_RUN_ID
 
